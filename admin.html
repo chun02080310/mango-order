@@ -105,6 +105,7 @@
   .list-sec.plan-sec{flex-wrap:wrap;font-size:14px;color:var(--ink);padding-top:18px}
   .list-sec .sub{flex-basis:100%;padding-left:2px;font-weight:600;color:var(--ink-soft);font-size:12px}
   .list-sec .sub b{color:var(--accent-deep)}
+  .done-sep{margin-top:6px;border-top:1px dashed var(--line);padding-top:14px}
   .list-sec .cnt{font-weight:700;color:var(--ink-faint);font-size:12px}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:15px 16px;box-shadow:var(--shadow);cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:10px 16px;align-items:center;transition:border-color .12s,transform .08s}
   .card:hover{border-color:var(--accent)}.card:active{transform:translateY(1px)}
@@ -583,9 +584,11 @@ function renderSubs(){
       pmap[pid].list.push(o);});
     const rank=pg=>{const i=BUILT_ORDER.indexOf(pg.pid);return i<0?99:i;};
     plist.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
-    const BR={overdue:0,month:1,active:2,done:3};
+    const BR={overdue:0,month:1,active:2,done:3};const doneAll=[];
     plist.forEach(pg=>{
-      const gs=groupByCust(pg.list).filter(g=>showIds.includes(g.bucket));
+      const all=groupByCust(pg.list).filter(g=>showIds.includes(g.bucket));
+      all.filter(g=>g.bucket==="done").forEach(g=>doneAll.push(g));
+      const gs=all.filter(g=>g.bucket!=="done");
       if(!gs.length)return;
       gs.sort((a,b)=>BR[a.bucket]-BR[b.bucket]||byNext(a,b));
       // 這個方案本月（含逾期）要出幾份、品項各幾份
@@ -596,6 +599,9 @@ function renderSubs(){
       const sub=dueN?`本月要出 <b>${dueN} 份</b>${itemTxt}${overN?`・其中逾期 <b>${overN}</b>`:""}`:"本月沒有要出的";
       parts.push(`<div class="list-sec plan-sec"><span class="badge ${pg.cls}">${esc(pg.short||pg.name)}</span>${esc(pg.name)}<span class="cnt">${gs.length} 位</span><span class="sub">${sub}</span></div>`);
       parts.push(gs.map(cardHTML).join(""));});
+    if(doneAll.length){
+      parts.push(`<div class="list-sec">✅ 已出完貨<span class="cnt">${doneAll.length} 張</span></div>`);
+      parts.push(doneAll.map(cardHTML).join(""));}
   }else{
     const gs=groupByCust(orders);
     const byB={};gs.forEach(g=>{(byB[g.bucket]=byB[g.bucket]||[]).push(g);});
@@ -627,7 +633,8 @@ function renderWallet(){
 
 /* 客人詳情：同一個名字的所有訂單一起顯示 */
 function openCustomer(key){
-  const L=orders.filter(o=>custKey(o)===key).sort((a,b)=>((a.start_ym||"")+"").localeCompare((b.start_ym||"")+""));
+  const isDone=o=>stats(o).remain===0;
+  const L=orders.filter(o=>custKey(o)===key).sort((a,b)=>(isDone(a)-isDone(b))||((a.start_ym||"")+"").localeCompare((b.start_ym||"")+""));
   if(!L.length){$("#detailOverlay").hidden=true;openCust=null;return;}
   openCust=key;openId=L[0].id;
   const phone=(L.find(o=>o.phone)||{}).phone||"";
@@ -637,10 +644,12 @@ function openCustomer(key){
   $("#dSub").innerHTML=`共 ${L.length} 張訂單${phone?` ・ ${esc(phone)}`:""}`;
   let html=`<div class="detail-hero"><div class="num">${remTot}</div><div class="lbl"><b>全部還有 ${remTot} 期尚未出貨</b>已出 ${shipTot} / ${totTot} 期${anyOverdue?' ・<span style="color:var(--overdue);font-weight:700">有逾期</span>':""}</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button class="btn btn-primary" data-addorderforcust="1" style="padding:8px 14px;font-size:13px">➕ 新增一張訂閱</button><button class="btn btn-ghost" data-addwalletfor="1" style="padding:8px 14px;font-size:13px">💰 幫這位客人加儲值</button><button class="btn btn-ghost" data-resetpass="order" style="padding:8px 14px;font-size:13px">🔑 重設客人密碼</button></div>`;
-  html+=L.map(o=>{
+  const firstDone=L.findIndex(isDone);
+  html+=L.map((o,oi)=>{
     const s=stats(o);const item=o.item&&ITEMS[o.item]?ITEMS[o.item]:null;
+    const doneSep=(oi===firstDone&&oi>0)?`<div class="list-sec done-sep">✅ 已出完貨的訂單<span class="cnt">${L.length-firstDone} 張</span></div>`:"";
     let pill,pillcls;if(s.remain===0){pill="已全部出貨";pillcls="done";}else if(s.overdue){pill="逾期！剩 "+s.remain+" 期";pillcls="due";}else{pill="尚未出貨 "+s.remain+" 期";pillcls="go";}
-    return `<section class="ord-block" data-oid="${o.id}">
+    return `${doneSep}<section class="ord-block" data-oid="${o.id}">
       <div class="ord-head"><span class="badge ${o.badge_cls||"b-custom"}">${esc(o.plan_short||"方案")}</span><b>${esc(o.plan_name||"")}</b>${o.qty>1?`<span class="meta">×${o.qty} 組</span>`:""}<span class="remain-pill ${pillcls}" style="margin-left:auto">${pill}</span></div>
       <div class="meta" style="margin:7px 0 11px">${DELIV[o.deliv]||""}<span class="dot">·</span>${CAD[o.cadence]||""}<span class="dot">·</span>起 ${ymLabel(o.start_ym)}・已出 ${s.shipped}/${s.total} 期${item?`<br>品項：${item.name} ${item.packs*(o.qty||1)} 包/期`:""}${o.address?`<br>收件：${esc(o.address)}`:""}${o.price!=null?`<br>金額：${nt(o.price)}`:""}${o.note?`<br>備註：${esc(o.note)}`:""}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn btn-primary" data-renew="1" style="padding:7px 12px;font-size:12.5px">➕ 續訂</button><button class="btn btn-ghost" data-editprofile="order" style="padding:7px 12px;font-size:12.5px">✎ 編輯</button><button class="link-danger" data-delorder="1" style="font-size:12.5px">刪除此訂單</button></div>
