@@ -239,6 +239,32 @@
   @media(max-width:560px){.card{grid-template-columns:1fr}.prog,.bal-col{align-items:flex-start;text-align:left}.bar{max-width:none;width:100%}.row2{grid-template-columns:1fr}.detail-hero .num{font-size:32px}.hdr-actions{width:100%;gap:8px}.hdr-actions .btn{flex:1;justify-content:center;padding:11px 6px;white-space:nowrap}
     .hdr-tools{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.hdr-tools .btn{justify-content:center;padding:9px 4px;font-size:13px;white-space:nowrap;gap:5px}
     .hdr-tools .logout{justify-self:center;padding:9px 4px}}
+  /* 散客／預約訂單 */
+  .wk-box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px;margin:4px 0 14px}
+  .wk-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .wk-head h3{font-size:15px;margin:0;font-family:inherit;font-weight:800}
+  .wk-head .wk-sum{font-size:12.5px;color:var(--ink-soft);font-weight:600}
+  .wk-head .wk-add{margin-left:auto;padding:7px 12px;font-size:13px}
+  .wk-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .wk-row{display:grid;grid-template-columns:58px 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:11px;padding:9px 10px;cursor:pointer;background:var(--surface)}
+  .wk-row:hover{background:var(--surface-2)}.wk-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .wk-row.over{border-color:var(--overdue);background:var(--overdue-bg)}
+  .wk-row.soon{border-color:var(--pending);background:var(--pending-bg)}
+  .wk-row.ship{opacity:.72}
+  .wk-date{text-align:center;line-height:1.15}.wk-date b{display:block;font-size:17px;font-weight:800}.wk-date span{font-size:11.5px;color:var(--ink-soft);font-weight:700}
+  .wk-main{min-width:0}.wk-name{font-weight:800;font-size:14.5px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .wk-what{font-size:13.5px;margin:2px 0;white-space:pre-line;word-break:break-word}
+  .wk-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  .wk-tag{font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--surface-2);color:var(--ink-soft);white-space:nowrap}
+  .wk-tag.due{background:var(--overdue);color:#fff}.wk-tag.soon{background:var(--pending);color:#fff}.wk-tag.done{background:var(--good-bg);color:var(--good)}
+  .wk-more{background:none;border:0;color:var(--accent-deep);font-family:inherit;font-weight:700;font-size:13px;cursor:pointer;padding:8px 2px 0}
+  .wk-empty{font-size:13px;color:var(--ink-faint);padding:8px 2px 2px}
+  .wk-shipsec{border:1px dashed var(--line);border-radius:11px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+  .wk-shipsec .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .b-walkin{background:#F6E1E6;color:#8e3a52}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .b-walkin{background:#3a1d26;color:#e9a3b6}}
+  :root[data-theme="dark"] .b-walkin{background:#3a1d26;color:#e9a3b6}
+  @media(max-width:560px){.wk-row{grid-template-columns:50px 1fr}.wk-side{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}.wk-head .wk-add{margin-left:0;width:100%;justify-content:center}}
 </style>
 </head>
 <body>
@@ -320,6 +346,7 @@
 
   <div id="subsView">
     <section class="tiles" id="tiles"></section>
+    <section class="wk-box" id="walkinBox"></section>
     <div class="group-by">排列方式
       <span class="seg2" role="group" aria-label="清單排列方式"><button type="button" data-gb="urgency" aria-pressed="true">依急迫度</button><button type="button" data-gb="plan" aria-pressed="false">依方案</button></span></div>
     <div class="filters">
@@ -383,6 +410,30 @@
     <div class="err" id="formErr" hidden></div>
     <button class="btn btn-primary" type="submit" style="justify-content:center;padding:12px" id="saveBtn">建立訂單</button>
   </form></div>
+</div></div>
+
+<!-- 散客／預約訂單 -->
+<div class="overlay" id="walkinOverlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="kTitle">
+  <div class="modal-head"><div class="htxt"><h2 id="kTitle">新增散客訂單</h2><div class="hsub">單次購買、預約的訂單，填好出貨日就不會漏出</div></div><button class="x" data-close aria-label="關閉">✕</button></div>
+  <div class="modal-body"><form class="order-form" id="walkinForm">
+    <div class="field"><label>客人姓名 <span class="req">*</span></label><input id="k_customer" required placeholder="例：王小明"></div>
+    <div class="field"><label>要出的東西 <span class="req">*</span></label><textarea id="k_items" required placeholder="例：衣索比亞 半磅 ×2、耳掛 10 包"></textarea></div>
+    <div class="row2">
+      <div class="field"><label>預計出貨日 <span class="req">*</span></label><input id="k_date" type="date" required></div>
+      <div class="field"><label>電話</label><input id="k_phone" inputmode="tel" placeholder="例：0912-345-678"></div>
+    </div>
+    <div class="field"><label>收件方式</label><div class="seg" id="k_deliv" role="group" aria-label="收件方式" data-val="home"><button type="button" data-dv="home" aria-pressed="true">宅配到府</button><button type="button" data-dv="pickup" aria-pressed="false">超商取貨</button><button type="button" data-dv="selfpick" aria-pressed="false">門市自取</button></div></div>
+    <div class="field"><label>收件資訊（門市 / 地址）</label><input id="k_address" placeholder="例：7-11 芒果門市 / 台北市…"></div>
+    <div class="field"><label>金額（選填）</label><input id="k_price" type="number" min="0" step="1" placeholder="例：850"></div>
+    <div class="field"><label>備註</label><textarea id="k_note" placeholder="例：已收訂金 300、要附發票…"></textarea></div>
+    <div class="wk-shipsec" id="k_shipSec" hidden>
+      <div class="row"><b style="font-size:13.5px">出貨狀態</b><button type="button" class="toggle" id="k_shipToggle">標記已出</button><span class="meta" id="k_shipInfo"></span></div>
+      <input type="text" id="k_track" placeholder="運單號碼 / 備註（客人看得到）" aria-label="運單號碼">
+    </div>
+    <div class="err" id="k_err" hidden></div>
+    <button class="btn btn-primary" type="submit" style="justify-content:center;padding:12px" id="k_save">建立散客訂單</button>
+  </form></div>
+  <div class="modal-foot" id="k_foot" hidden><button class="link-danger" id="k_del">刪除此訂單</button><button class="btn btn-ghost" data-close style="margin-left:auto">關閉</button></div>
 </div></div>
 
 <!-- 方案管理 -->
@@ -500,7 +551,7 @@ const DELIV={onceAll:"一次取全年",pickup:"超商取貨",home:"宅配到府"
 const CAD={monthly:"月月配",bimonthly:"雙月配"};
 
 const nowYm=(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");})();
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 function addMonths(ym,k){let[y,m]=ym.split("-").map(Number);m=m-1+k;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+"-"+String(m+1).padStart(2,"0");}
 function ymLabel(ym){if(!ym||!/^\d{4}-\d{2}$/.test(ym))return ym||"—";const[y,m]=ym.split("-");return y+" 年 "+Number(m)+" 月";}
 function genPeriods(total,cadence,startYm){const step=cadence==="bimonthly"?2:1,a=[];for(let i=0;i<total;i++)a.push({n:i+1,ym:addMonths(startYm,i*step),shipped:false,shippedAt:null});return a;}
@@ -508,7 +559,8 @@ function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt
 function nt(n){return "NT$ "+Number(n||0).toLocaleString();}
 
 let view="subs";
-let orders=[],customPlans={},wallets=[];
+let orders=[],walkins=[],customPlans={},wallets=[];
+let wkEditId=null,wkShip=null,wkShowDone=false;
 let filter="all",query="",wQuery="",openId=null,openW=null,openCust=null,txKind="cash",editingTxIdx=null,profileType="wallet",resets=[];
 const custKey=o=>(((o&&o.customer)||"")+"").trim();
 let groupBy="urgency";try{if(localStorage.getItem("mango_group_by")==="plan")groupBy="plan";}catch(e){}
@@ -526,7 +578,7 @@ async function loadAll(){
       sb.from("mango_wallets").select("*").order("created_at",{ascending:false}),
       sb.from("mango_plans").select("*").order("created_at",{ascending:true}),
     ]);
-    orders=oR.data||[]; wallets=wR.data||[];
+    const allO=oR.data||[];orders=allO.filter(o=>o.plan!=="walkin");walkins=allO.filter(o=>o.plan==="walkin"); wallets=wR.data||[];
     customPlans={}; (pR.data||[]).forEach(r=>{customPlans[r.id]={name:r.name,short:r.short,total:r.total,cadence:r.cadence,needItem:r.need_item,descr:r.descr||"",cls:"b-custom"};});
     render();
     if(openCust){if(orders.some(o=>custKey(o)===openCust))openCustomer(openCust);else{$("#detailOverlay").hidden=true;openCust=null;}}
@@ -545,6 +597,7 @@ function bonusBal(w){return kBal(w,"bonus");}
 /* ===== 渲染 ===== */
 function render(){view==="subs"?renderSubs():renderWallet();}
 function renderSubs(){
+  renderWalkins();
   let active=0,dueMonth=0,remainTotal=0,doneCnt=0;
   orders.forEach(o=>{const s=stats(o);remainTotal+=s.remain;if(s.remain>0)active++;else doneCnt++;(o.periods||[]).forEach(p=>{if(!p.shipped&&p.ym<=nowYm)dueMonth++;});});
   $("#tiles").innerHTML=`
@@ -631,6 +684,76 @@ function renderWallet(){
         <div style="font-size:13px;font-weight:800;color:var(--accent-deep);margin-top:3px">🎁 ${nt(bonus)}</div></div></article>`;}).join("");
 }
 
+
+/* ===== 散客／預約訂單：單次出貨，用「預計出貨日」提醒 ===== */
+const WD=["日","一","二","三","四","五","六"];
+function wkP(o){return (o.periods||[])[0]||{n:1,ym:o.start_ym||nowYm,date:"",shipped:false};}
+function wkDate(o){const p=wkP(o);return (p.date&&/^\d{4}-\d{2}-\d{2}$/.test(p.date))?p.date:((p.ym||nowYm)+"-01");}
+function dayDiff(ds){const [y,m,d]=ds.split("-").map(Number);const a=new Date(y,m-1,d);const t=new Date();const b=new Date(t.getFullYear(),t.getMonth(),t.getDate());return Math.round((a-b)/86400000);}
+function mdLabel(ds){const [y,m,d]=ds.split("-").map(Number);return m+"/"+d+"（"+WD[new Date(y,m-1,d).getDay()]+"）";}
+function wkState(o){const p=wkP(o);if(p.shipped)return{cls:"ship",tag:"✓ 已出"+(p.shippedAt?" "+mdLabel(p.shippedAt):""),tcls:"done"};
+  const n=dayDiff(wkDate(o));
+  if(n<0)return{cls:"over",tag:"逾期 "+(-n)+" 天",tcls:"due"};
+  if(n===0)return{cls:"soon",tag:"今天要出",tcls:"soon"};
+  if(n===1)return{cls:"soon",tag:"明天要出",tcls:"soon"};
+  if(n<=3)return{cls:"soon",tag:"還有 "+n+" 天",tcls:"soon"};
+  return{cls:"",tag:"還有 "+n+" 天",tcls:""};}
+function wkRowHTML(o){const p=wkP(o),ds=wkDate(o),st=wkState(o);const [y,m,d]=ds.split("-").map(Number);
+  return `<div class="wk-row ${st.cls}" role="button" tabindex="0" data-wk="${o.id}">
+    <div class="wk-date"><b>${m}/${d}</b><span>週${WD[new Date(y,m-1,d).getDay()]}</span></div>
+    <div class="wk-main"><div class="wk-name">${esc(o.customer)}${o.phone?`<span class="meta">${esc(o.phone)}</span>`:""}</div>
+      <div class="wk-what">${esc(o.descr||"（沒填品項）")}</div>
+      <div class="meta">${DELIV[o.deliv]||""}${o.address?"："+esc(o.address):""}${o.price!=null?`<span class="dot">·</span>${nt(o.price)}`:""}</div></div>
+    <div class="wk-side"><span class="wk-tag ${st.tcls}">${st.tag}</span><button type="button" class="toggle ${p.shipped?"on":""}" data-wkship="${o.id}">${p.shipped?"已出貨":"標記已出"}</button></div></div>`;}
+function renderWalkins(){
+  const box=$("#walkinBox");if(!box)return;
+  const match=o=>!query||((o.customer||"")+" "+(o.phone||"")+" "+(o.descr||"")).toLowerCase().includes(query);
+  const L=walkins.filter(match);
+  const todo=L.filter(o=>!wkP(o).shipped).sort((a,b)=>wkDate(a).localeCompare(wkDate(b)));
+  const done=L.filter(o=>wkP(o).shipped).sort((a,b)=>wkDate(b).localeCompare(wkDate(a)));
+  const over=todo.filter(o=>dayDiff(wkDate(o))<0).length;
+  const sum=todo.length?`待出 <b>${todo.length}</b> 張・最近 ${mdLabel(wkDate(todo[0]))}${over?`・<span style="color:var(--overdue);font-weight:800">逾期 ${over}</span>`:""}`:(walkins.length?"都出完了 ✓":"");
+  const showDone=wkShowDone||filter==="done";
+  let h=`<div class="wk-head"><h3>🛍 散客／預約訂單</h3><span class="wk-sum">${sum}</span><button type="button" class="btn btn-primary wk-add" data-wkadd="1">＋ 散客訂單</button></div>`;
+  if(todo.length)h+=`<div class="wk-list">${todo.map(wkRowHTML).join("")}</div>`;
+  else h+=`<div class="wk-empty">${query&&walkins.length?"沒有符合搜尋的散客訂單。":"目前沒有待出的散客訂單。客人預約或單次購買，按「＋ 散客訂單」填出貨日，到期前會排在這裡提醒。"}</div>`;
+  if(done.length){h+=`<button type="button" class="wk-more" data-wkmore="1">${showDone?"▾ 收起":"▸ 看"}已出貨的散客訂單（${done.length} 張）</button>`;
+    if(showDone)h+=`<div class="wk-list">${done.map(wkRowHTML).join("")}</div>`;}
+  box.innerHTML=h;}
+function openWalkin(id,preset){
+  const o=id?walkins.find(x=>x.id===id):null;wkEditId=o?o.id:null;
+  $("#walkinForm").reset();$("#k_err").hidden=true;$("#k_save").disabled=false;
+  $("#kTitle").textContent=o?"散客訂單":"新增散客訂單";
+  $("#k_save").textContent=o?"儲存修改":"建立散客訂單";
+  if(o){const p=wkP(o);$("#k_customer").value=o.customer||"";$("#k_items").value=o.descr||"";$("#k_date").value=wkDate(o);$("#k_phone").value=o.phone||"";
+    $("#k_address").value=o.address||"";$("#k_price").value=o.price!=null?o.price:"";$("#k_note").value=o.note||"";pickDeliv($("#k_deliv"),o.deliv||"home");
+    wkShip={shipped:!!p.shipped,shippedAt:p.shippedAt||null};$("#k_track").value=p.tracking||"";}
+  else{$("#k_date").value=today();pickDeliv($("#k_deliv"),"home");wkShip=null;
+    if(preset){$("#k_customer").value=preset.name||"";$("#k_phone").value=preset.phone||"";}}
+  $("#k_shipSec").hidden=!o;$("#k_foot").hidden=!o;wkShipUI();
+  $("#walkinOverlay").hidden=false;if(!o)setTimeout(()=>$("#k_customer").focus(),40);}
+function wkShipUI(){if(!wkShip)return;const t=$("#k_shipToggle");t.classList.toggle("on",wkShip.shipped);t.textContent=wkShip.shipped?"已出貨（按一下改回）":"標記已出";
+  $("#k_shipInfo").textContent=wkShip.shipped&&wkShip.shippedAt?"出貨日 "+wkShip.shippedAt:"";}
+async function submitWalkin(e){e.preventDefault();const err=$("#k_err");const showErr=m=>{err.textContent=m;err.hidden=false;$("#k_save").disabled=false;};
+  const customer=$("#k_customer").value.trim(),items=$("#k_items").value.trim(),date=$("#k_date").value;
+  if(!customer)return showErr("請填客人姓名");if(!items)return showErr("請填要出的東西");if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return showErr("請選預計出貨日");
+  const old=wkEditId?walkins.find(x=>x.id===wkEditId):null;const op=old?wkP(old):{};
+  const per={n:1,ym:date.slice(0,7),date,shipped:wkShip?wkShip.shipped:false,shippedAt:wkShip&&wkShip.shipped?(wkShip.shippedAt||today()):null};
+  const trk=old?$("#k_track").value.trim():"";if(trk)per.tracking=trk;
+  const pr=$("#k_price").value;
+  const rec={customer,phone:$("#k_phone").value.trim(),descr:items,deliv:$("#k_deliv").dataset.val||"home",address:$("#k_address").value.trim(),note:$("#k_note").value.trim(),
+    price:(pr!==""&&pr!=null)?Number(pr):null,start_ym:per.ym,periods:[per]};
+  $("#k_save").disabled=true;
+  try{let r;if(old)r=await sb.from("mango_orders").update(rec).eq("id",old.id);
+    else r=await sb.from("mango_orders").insert({...rec,plan:"walkin",plan_name:"散客訂單",plan_short:"散客",badge_cls:"b-walkin",cadence:"monthly",item:null,qty:1});
+    if(r&&r.error)throw r.error;}catch(ex){console.warn(ex);return showErr("儲存失敗，請再試一次。");}
+  $("#k_save").disabled=false;closeAll();loadAll();}
+async function quickShipWalkin(id){const o=walkins.find(x=>x.id===id);if(!o)return;const p=wkP(o);
+  if(p.shipped&&!confirm(`「${o.customer}」這張散客訂單改回「還沒出貨」？`))return;
+  p.shipped=!p.shipped;p.shippedAt=p.shipped?today():null;o.periods=[p];renderWalkins();persistPeriods(o);}
+async function delWalkin(){const o=walkins.find(x=>x.id===wkEditId);if(!o)return;if(!confirm(`確定刪除「${o.customer}」的這張散客訂單？此動作無法復原。`))return;
+  try{await sb.from("mango_orders").delete().eq("id",o.id);}catch(e){console.warn(e);}closeAll();await loadAll();}
+
 /* 客人詳情：同一個名字的所有訂單一起顯示 */
 function openCustomer(key){
   const isDone=o=>stats(o).remain===0;
@@ -643,7 +766,7 @@ function openCustomer(key){
   $("#dTitle").textContent=key;
   $("#dSub").innerHTML=`共 ${L.length} 張訂單${phone?` ・ ${esc(phone)}`:""}`;
   let html=`<div class="detail-hero"><div class="num">${remTot}</div><div class="lbl"><b>全部還有 ${remTot} 期尚未出貨</b>已出 ${shipTot} / ${totTot} 期${anyOverdue?' ・<span style="color:var(--overdue);font-weight:700">有逾期</span>':""}</div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button class="btn btn-primary" data-addorderforcust="1" style="padding:8px 14px;font-size:13px">➕ 新增一張訂閱</button><button class="btn btn-ghost" data-addwalletfor="1" style="padding:8px 14px;font-size:13px">💰 幫這位客人加儲值</button><button class="btn btn-ghost" data-resetpass="order" style="padding:8px 14px;font-size:13px">🔑 重設客人密碼</button></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"><button class="btn btn-primary" data-addorderforcust="1" style="padding:8px 14px;font-size:13px">➕ 新增一張訂閱</button><button class="btn btn-ghost" data-addwalkinfor="1" style="padding:8px 14px;font-size:13px">🛍 加一張散客訂單</button><button class="btn btn-ghost" data-addwalletfor="1" style="padding:8px 14px;font-size:13px">💰 幫這位客人加儲值</button><button class="btn btn-ghost" data-resetpass="order" style="padding:8px 14px;font-size:13px">🔑 重設客人密碼</button></div>`;
   const firstDone=L.findIndex(isDone);
   html+=L.map((o,oi)=>{
     const s=stats(o);const item=o.item&&ITEMS[o.item]?ITEMS[o.item]:null;
@@ -672,6 +795,9 @@ function openShipList(){
     if(p.shipped||p.ym>nowYm)return;
     const k=custKey(o);if(!groups[k]){groups[k]={key:k,units:[]};order.push(k);}
     groups[k].units.push({o,p,overdue:p.ym<nowYm});});});
+  walkins.forEach(o=>{const p=wkP(o);const ds=wkDate(o);if(p.shipped||ds.slice(0,7)>nowYm)return;
+    const k=custKey(o);if(!groups[k]){groups[k]={key:k,units:[]};order.push(k);}
+    groups[k].units.push({o,p,overdue:dayDiff(ds)<0,wk:true});});
   let overCnt=0,monthCnt=0;
   order.forEach(k=>groups[k].units.forEach(u=>{u.overdue?overCnt++:monthCnt++;}));
   const total=overCnt+monthCnt;
@@ -686,10 +812,10 @@ function openShipList(){
     return `<section class="ship-group">
       <div class="ship-name"><span class="cust">${esc(g.key)}</span>${phone?`<span class="meta">${esc(phone)}</span>`:""}</div>
       ${g.units.map(u=>{const o=u.o,p=u.p;const item=o.item&&ITEMS[o.item]?ITEMS[o.item]:null;
-        const what=item?`${item.name} ${item.packs*(o.qty||1)} 包`:`${esc(o.plan_name||o.plan_short||"方案")}${o.qty>1?` ×${o.qty} 組`:""}`;
+        const what=u.wk?esc(o.descr||"散客訂單"):item?`${item.name} ${item.packs*(o.qty||1)} 包`:`${esc(o.plan_name||o.plan_short||"方案")}${o.qty>1?` ×${o.qty} 組`:""}`;
         return `<div class="ship-row ${u.overdue?"over":""}" data-soid="${o.id}" data-sp="${p.n}">
           <div class="sr-what"><span class="badge ${o.badge_cls||"b-custom"}">${esc(o.plan_short||"方案")}</span> ${esc(what)}</div>
-          <div class="sr-sub">第 ${p.n} 期 · ${ymLabel(p.ym)}　${u.overdue?'<span class="sr-tag due">⚠ 逾期</span>':'<span class="sr-tag now">本月</span>'}</div>
+          <div class="sr-sub">${u.wk?`預約出貨 ${mdLabel(wkDate(o))}`:`第 ${p.n} 期 · ${ymLabel(p.ym)}`}　${u.overdue?'<span class="sr-tag due">⚠ 逾期</span>':'<span class="sr-tag now">本月</span>'}</div>
           <div class="sr-ship">🚚 ${DELIV[o.deliv]||"—"}${o.address?`：${esc(o.address)}`:""}</div>
           <div class="sr-act"><button class="toggle ship-toggle" data-soid="${o.id}" data-sp="${p.n}">標記已出</button>
             <input type="text" class="ptrack ship-track" data-soid="${o.id}" data-sp="${p.n}" placeholder="運單號碼 / 備註（客人看得到）" aria-label="運單號碼"></div>
@@ -698,7 +824,7 @@ function openShipList(){
   $("#shipOverlay").hidden=false;
 }
 function shipMark(oid,n,track){
-  const o=orders.find(x=>x.id===oid);if(!o)return;const p=(o.periods||[]).find(x=>x.n===n);if(!p)return;
+  const o=orders.find(x=>x.id===oid)||walkins.find(x=>x.id===oid);if(!o)return;const p=(o.periods||[]).find(x=>x.n===n);if(!p)return;
   p.shipped=true;p.shippedAt=today();if(track&&track.trim())p.tracking=track.trim();
   persistPeriods(o);openShipList();renderSubs();
   if(!$("#detailOverlay").hidden&&openCust)openCustomer(openCust);
@@ -895,6 +1021,14 @@ function closeAll(){document.querySelectorAll(".overlay").forEach(o=>o.hidden=tr
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 $("#addBtn").addEventListener("click",openForm);
 $("#shipBtn").addEventListener("click",openShipList);
+$("#walkinBox").addEventListener("click",e=>{if(e.target.closest("[data-wkadd]")){openWalkin(null);return;}
+  if(e.target.closest("[data-wkmore]")){wkShowDone=!wkShowDone;renderWalkins();return;}
+  const s=e.target.closest("[data-wkship]");if(s){quickShipWalkin(s.dataset.wkship);return;}
+  const r=e.target.closest("[data-wk]");if(r)openWalkin(r.dataset.wk);});
+$("#walkinBox").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.classList.contains("wk-row")){e.preventDefault();openWalkin(e.target.dataset.wk);}});
+$("#walkinForm").addEventListener("submit",submitWalkin);
+$("#k_shipToggle").addEventListener("click",()=>{if(!wkShip)return;wkShip.shipped=!wkShip.shipped;wkShip.shippedAt=wkShip.shipped?(wkShip.shippedAt||today()):null;wkShipUI();});
+$("#k_del").addEventListener("click",delWalkin);
 $("#sBody").addEventListener("click",e=>{const t=e.target.closest(".ship-toggle");if(!t)return;const row=t.closest(".ship-row");const trk=row?row.querySelector(".ship-track"):null;shipMark(t.dataset.soid,Number(t.dataset.sp),trk?trk.value:"");});
 $("#planBtn").addEventListener("click",openPlanMgr);
 $("#addWalletBtn").addEventListener("click",openWalletForm);
@@ -905,6 +1039,7 @@ $("#wList").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.
 $("#dBody").addEventListener("click",e=>{const blk=e.target.closest("[data-oid]");if(blk)openId=blk.dataset.oid;
   const ac=e.target.closest("[data-addorderforcust]");if(ac){const o=orders.find(x=>custKey(x)===openCust);if(o)addOrderForCustomer(o.customer,o.phone);return;}
   const rn=e.target.closest("[data-renew]");if(rn){renewFromOrder();return;}
+  const awk=e.target.closest("[data-addwalkinfor]");if(awk){const o=orders.find(x=>custKey(x)===openCust);if(o){closeAll();openWalkin(null,{name:o.customer,phone:o.phone});}return;}
   const aw=e.target.closest("[data-addwalletfor]");if(aw){const o=orders.find(x=>x.id===openId)||orders.find(x=>custKey(x)===openCust);if(o)addWalletForCustomer(o.customer,o.phone);return;}
   const ep=e.target.closest("[data-editprofile]");if(ep){openProfile("order");return;}
   const rp=e.target.closest("[data-resetpass]");if(rp){resetCustPass("order");return;}
@@ -956,7 +1091,7 @@ async function resetReqDo(id,phone){if(!confirm("重設「"+phone+"」的密碼�
 $("#resetReqBtn").addEventListener("click",openResetReq);
 $("#resetReqBody").addEventListener("click",e=>{const b=e.target.closest("[data-resetdo]");if(b)resetReqDo(b.dataset.resetdo,b.dataset.resetph);});
 function exportBackup(){
-  const data={exported_at:new Date().toISOString(),orders,wallets,plans:customPlans,members};
+  const data={exported_at:new Date().toISOString(),orders:[...orders,...walkins],wallets,plans:customPlans,members};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
   const url=URL.createObjectURL(blob);const a=document.createElement("a");
   a.href=url;a.download="芒果訂閱備份_"+today()+".json";document.body.appendChild(a);a.click();a.remove();
@@ -979,7 +1114,7 @@ function restoreBackup(file){
     const W=Array.isArray(data.wallets)?data.wallets.filter(x=>x&&x.id):[];
     if(!O.length&&!W.length){alert("這個備份檔裡沒有可還原的資料。");return;}
     const when=data.exported_at?new Date(data.exported_at).toLocaleString("zh-TW"):"（未知時間）";
-    if(!confirm(`要用這份備份還原嗎？\n\n備份時間：${when}\n訂閱訂單：${O.length} 筆\n儲值客戶：${W.length} 位\n\n系統會把備份裡的資料「補回來／更新」，不會刪掉你現在已經有的資料。確定還原？`))return;
+    if(!confirm(`要用這份備份還原嗎？\n\n備份時間：${when}\n訂單（訂閱＋散客）：${O.length} 筆\n儲值客戶：${W.length} 位\n\n系統會把備份裡的資料「補回來／更新」，不會刪掉你現在已經有的資料。確定還原？`))return;
     const btn=$("#restoreBtn");const old=btn.textContent;btn.disabled=true;btn.textContent="還原中…";
     try{
       if(O.length)await sb.from("mango_orders").upsert(O,{onConflict:"id"});
@@ -995,7 +1130,7 @@ function restoreBackup(file){
 
 /* 自動保障：每次開啟都在這台裝置留一份快照，並在太久沒備份時提醒 */
 function autoSafeguard(){
-  try{localStorage.setItem("mango_auto_snapshot",JSON.stringify({at:new Date().toISOString(),orders,wallets,plans:customPlans}));}catch(e){}
+  try{localStorage.setItem("mango_auto_snapshot",JSON.stringify({at:new Date().toISOString(),orders:[...orders,...walkins],wallets,plans:customPlans}));}catch(e){}
   try{
     const last=localStorage.getItem("mango_last_backup");
     const snooze=localStorage.getItem("mango_backup_snooze");

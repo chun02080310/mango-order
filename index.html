@@ -203,7 +203,8 @@ $("#switchBtn").addEventListener("click",()=>{clearRem();$("#qpass").value="";$(
 (function(){const r=getRem();if(r){showQuick(r);setTimeout(()=>$("#qpass").focus(),40);}else{showFull();}})();
 
 function renderResults(data){
-  const orders=data.orders||[], wallets=data.wallets||[];
+  const allO=data.orders||[], wallets=data.wallets||[];
+  const orders=allO.filter(o=>o.plan!=="walkin"), walkins=allO.filter(o=>o.plan==="walkin");
   const name=data.name||(wallets[0]&&wallets[0].name)||"";
   let html=`<div class="hello">你好${name?"，<b>"+esc(name)+"</b>":""} ☕</div>`;
 
@@ -230,6 +231,21 @@ function renderResults(data){
           return `<div class="pd"><span class="pd-n">${p.n}</span><span class="pd-m">${ymLabel(p.ym)}</span><span class="pd-s ${p.shipped?"done":""}">${p.shipped?("✓ 已出貨"+dv):"待出貨"}</span>${p.shipped&&p.tracking?`<span class="pd-track">🚚 運單／備註：${esc(p.tracking)}</span>`:""}</div>`;}).join("")}</div>
       </div>`;
     }).join("");
+    html+=`</div></div>`;
+  }
+
+  if(walkins.length){
+    const wkDate=o=>{const p=(o.periods||[])[0]||{};return (p.date&&/^\d{4}-\d{2}-\d{2}$/.test(p.date))?p.date:"";};
+    const dLbl=ds=>{if(!ds)return "—";const[y,m,d]=ds.split("-").map(Number);return y+" 年 "+m+" 月 "+d+" 日";};
+    const L=walkins.slice().sort((a,b)=>{const sa=((a.periods||[])[0]||{}).shipped?1:0,sb2=((b.periods||[])[0]||{}).shipped?1:0;return (sa-sb2)||wkDate(b).localeCompare(wkDate(a));});
+    html+=`<div class="block"><div class="block-h"><span class="ic sub">🛍</span><h2>預約／單次訂單</h2></div><div class="block-b">`;
+    html+=L.map(o=>{const p=(o.periods||[])[0]||{};const dv=(p.shippedAt&&/^\d{4}-\d{2}-\d{2}$/.test(p.shippedAt))?" "+p.shippedAt:"";
+      return `<div class="sub-item">
+        <div class="sub-top"><span class="pn">${esc(o.descr||o.plan_name||"訂單")}</span>
+          <span class="remain ${p.shipped?"done":"go"}">${p.shipped?"✓ 已出貨"+dv:"待出貨"}</span></div>
+        <div class="sub-meta"><span>預計出貨：<b>${dLbl(wkDate(o))}</b></span></div>
+        ${p.shipped&&p.tracking?`<div class="pd-list"><div class="pd"><span class="pd-track" style="padding-left:0">🚚 運單／備註：${esc(p.tracking)}</span></div></div>`:""}
+      </div>`;}).join("");
     html+=`</div></div>`;
   }
 
