@@ -265,6 +265,7 @@
   @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .b-walkin{background:#3a1d26;color:#e9a3b6}}
   :root[data-theme="dark"] .b-walkin{background:#3a1d26;color:#e9a3b6}
   @media(max-width:560px){.wk-row{grid-template-columns:50px 1fr}.wk-side{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}.wk-head .wk-add{margin-left:0;width:100%;justify-content:center}}
+  .p-sep{font-size:12.5px;font-weight:800;color:var(--ink-soft);border-top:1px dashed var(--line);margin:10px 0 6px;padding-top:10px}
 </style>
 </head>
 <body>
@@ -778,8 +779,8 @@ function openCustomer(key){
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn btn-primary" data-renew="1" style="padding:7px 12px;font-size:12.5px">➕ 續訂</button><button class="btn btn-ghost" data-editprofile="order" style="padding:7px 12px;font-size:12.5px">✎ 編輯</button><button class="link-danger" data-delorder="1" style="font-size:12.5px">刪除此訂單</button></div>
       <div class="photos-sec"><h3>📷 貨單／明細照片</h3><div class="photo-grid">${(o.photos||[]).map((src,i)=>`<div class="ph"><img src="${src}" data-viewph="${i}"><button class="ph-del" data-delph="${i}">✕</button></div>`).join("")}<label class="ph-add">＋ 拍照<br>上傳<input type="file" accept="image/*" data-addph="order" style="display:none"></label></div></div>
       <div class="periods"><h3>📅 各期出貨狀況<span style="margin-left:auto;font-weight:600;color:var(--ink-faint)">標記後可填運單</span></h3>
-      ${(o.periods||[]).map(p=>{const overdue=!p.shipped&&p.ym<nowYm;const dv=(p.shippedAt&&/^\d{4}-\d{2}-\d{2}$/.test(p.shippedAt))?p.shippedAt:"";
-        return `<div class="p-row ${p.shipped?"ship":""}"><div class="pn">${p.n}</div>
+      ${(()=>{const PP=o.periods||[];const un=PP.filter(p=>!p.shipped).sort((a,b)=>a.n-b.n),sh=PP.filter(p=>p.shipped).sort((a,b)=>b.n-a.n);return un.concat(sh).map((p,pi)=>({p,sep:p.shipped&&pi===un.length&&un.length>0?`<div class="p-sep">✓ 已出貨 ${sh.length} 期（最近出的在上面）</div>`:""}));})().map(({p,sep})=>{const overdue=!p.shipped&&p.ym<nowYm;const dv=(p.shippedAt&&/^\d{4}-\d{2}-\d{2}$/.test(p.shippedAt))?p.shippedAt:"";
+        return `${sep}<div class="p-row ${p.shipped?"ship":""}"><div class="pn">${p.n}</div>
           <div class="p-info"><div class="pm">${ymLabel(p.ym)}</div><div class="ps ${overdue?"due":""}">${p.shipped?"✓ 已出貨":(overdue?"⚠ 逾期未出":p.ym===nowYm?"本月待出貨":"待出貨")}</div></div>
           <button class="toggle ${p.shipped?"on":""}" data-p="${p.n}">${p.shipped?"已出貨":"標記已出"}</button>
           ${p.shipped?`<div class="p-extra"><input type="date" class="pdate" data-p="${p.n}" value="${dv}" aria-label="出貨日期"><input type="text" class="ptrack" data-p="${p.n}" value="${esc(p.tracking||"")}" placeholder="運單號碼 / 備註（客人看得到）" aria-label="運單號碼"></div>`:""}</div>`;}).join("")}
