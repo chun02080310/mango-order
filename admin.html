@@ -266,6 +266,19 @@
   :root[data-theme="dark"] .b-walkin{background:#3a1d26;color:#e9a3b6}
   @media(max-width:560px){.wk-row{grid-template-columns:50px 1fr}.wk-side{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}.wk-head .wk-add{margin-left:0;width:100%;justify-content:center}}
   .p-sep{font-size:12.5px;font-weight:800;color:var(--ink-soft);border-top:1px dashed var(--line);margin:10px 0 6px;padding-top:10px}
+  /* 到期提醒：紅色數字＋跳窗 */
+  .tab-badge,.btn-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--overdue);color:#fff;font-size:11.5px;font-weight:800;margin-left:6px;line-height:1}
+  .tab-badge[hidden],.btn-badge[hidden]{display:none}
+  .btn-ship{position:relative}
+  .alert-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--overdue-bg);border:1px solid var(--overdue);color:var(--ink);border-radius:var(--radius);padding:11px 14px;margin:0 0 14px;font-size:14px;font-weight:700;cursor:pointer}
+  .alert-bar[hidden]{display:none}
+  .alert-bar .ab-go{margin-left:auto;color:var(--overdue);font-weight:800;white-space:nowrap}
+  .al-row{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:11px;padding:10px 12px;margin-bottom:8px}
+  .al-row.over{border-color:var(--overdue);background:var(--overdue-bg)}
+  .al-row.today{border-color:var(--pending);background:var(--pending-bg)}
+  .al-main{flex:1;min-width:0}.al-name{font-weight:800;font-size:14.5px}.al-sub{font-size:12.5px;color:var(--ink-soft);margin-top:2px;word-break:break-word}
+  .al-tag{font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;color:#fff;background:var(--overdue);white-space:nowrap}.al-row.today .al-tag{background:var(--pending)}
+  .al-sec{font-size:13px;font-weight:800;color:var(--ink-soft);margin:6px 2px 8px}
 </style>
 </head>
 <body>
@@ -316,7 +329,7 @@
   <header class="top">
     <div class="brand"><div><h1>芒果咖啡</h1><div class="sub">訂閱後台 · 定期方案 &amp; 儲值追蹤</div></div></div>
     <div class="hdr-actions" id="subsActions">
-      <button class="btn btn-ship" id="shipBtn">📦 出貨清單</button>
+      <button class="btn btn-ship" id="shipBtn">📦 出貨清單<span class="btn-badge" id="shipBadge" hidden></span></button>
       <button class="btn btn-ghost" id="planBtn">⚙ 方案</button>
       <button class="btn btn-primary" id="addBtn">＋ 新增訂單</button>
     </div>
@@ -340,8 +353,10 @@
     <button class="bb-x" id="bbDismiss" aria-label="先不用">✕</button>
   </div>
 
+  <div class="alert-bar" id="alertBar" hidden role="button" tabindex="0"><span id="alertBarTxt"></span><span class="ab-go">看要出哪些 ›</span></div>
+
   <div class="tabs" role="tablist">
-    <button data-view="subs" aria-pressed="true">📦 訂閱追蹤</button>
+    <button data-view="subs" aria-pressed="true">📦 訂閱追蹤<span class="tab-badge" id="tabBadge" hidden></span></button>
     <button data-view="wallet" aria-pressed="false">💰 儲值客戶</button>
   </div>
 
@@ -411,6 +426,13 @@
     <div class="err" id="formErr" hidden></div>
     <button class="btn btn-primary" type="submit" style="justify-content:center;padding:12px" id="saveBtn">建立訂單</button>
   </form></div>
+</div></div>
+
+<!-- 到期提醒 -->
+<div class="overlay" id="alertOverlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="alTitle">
+  <div class="modal-head"><div class="htxt"><h2 id="alTitle">🔔 有貨該出了</h2><div class="hsub" id="alSub"></div></div><button class="x" data-close aria-label="關閉">✕</button></div>
+  <div class="modal-body" id="alBody"></div>
+  <div class="modal-foot"><button class="btn btn-ghost" id="alSnooze">今天先不要跳</button><button class="btn btn-primary" id="alShip" style="margin-left:auto">📦 打開出貨清單</button></div>
 </div></div>
 
 <!-- 散客／預約訂單 -->
@@ -585,6 +607,7 @@ async function loadAll(){
     if(openCust){if(orders.some(o=>custKey(o)===openCust))openCustomer(openCust);else{$("#detailOverlay").hidden=true;openCust=null;}}
     if(openW&&wallets.find(w=>w.id===openW))openWallet(openW);
     autoSafeguard();
+    maybeAutoAlert();
   }catch(e){console.error(e);}
 }
 
@@ -596,7 +619,7 @@ function cashBal(w){return kBal(w,"cash");}
 function bonusBal(w){return kBal(w,"bonus");}
 
 /* ===== 渲染 ===== */
-function render(){view==="subs"?renderSubs():renderWallet();}
+function render(){view==="subs"?renderSubs():renderWallet();updateAlerts();}
 function renderSubs(){
   renderWalkins();
   let active=0,dueMonth=0,remainTotal=0,doneCnt=0;
@@ -686,6 +709,31 @@ function renderWallet(){
 }
 
 
+/* ===== 到期提醒：過期沒出、今天要出的，用紅色數字＋跳窗提醒 ===== */
+let alertAutoDone=false;
+function dueAlerts(){const A=[];
+  orders.forEach(o=>{const od=(o.periods||[]).filter(p=>!p.shipped&&p.ym<nowYm);if(!od.length)return;
+    const first=od.reduce((a,p)=>p.ym<a.ym?p:a,od[0]);
+    A.push({lvl:"over",key:custKey(o),name:o.customer,sub:`${o.plan_short||o.plan_name||"訂閱"}・${ymLabel(first.ym)}那期還沒出${od.length>1?`（共 ${od.length} 期沒出）`:""}`,tag:od.length>1?`逾期 ${od.length} 期`:"逾期",sort:first.ym+"-00",n:od.length});});
+  walkins.forEach(o=>{const p=wkP(o);if(p.shipped)return;const ds=wkDate(o),d=dayDiff(ds);if(d>0)return;
+    A.push({lvl:d<0?"over":"today",wk:o.id,name:o.customer,sub:`散客・${o.descr||""}・預約 ${mdLabel(ds)}`,tag:d<0?`逾期 ${-d} 天`:"今天要出",sort:ds,n:1});});
+  A.sort((a,b)=>(a.lvl===b.lvl?0:a.lvl==="over"?-1:1)||a.sort.localeCompare(b.sort));return A;}
+function updateAlerts(){const A=dueAlerts();const over=A.filter(a=>a.lvl==="over").length,tod=A.length-over;const n=A.length;
+  const tb=$("#tabBadge"),sbg=$("#shipBadge");if(tb){tb.textContent=n;tb.hidden=!n;}if(sbg){sbg.textContent=n;sbg.hidden=!n;}
+  document.title=(n?`(${n}) `:"")+"芒果咖啡・訂閱後台";
+  try{if(navigator.setAppBadge){n?navigator.setAppBadge(n):navigator.clearAppBadge();}}catch(e){}
+  const bar=$("#alertBar");if(bar){bar.hidden=!n;$("#alertBarTxt").innerHTML=n?`🔔 ${over?`<span style="color:var(--overdue)">${over} 筆過期還沒出貨</span>`:""}${over&&tod?"、":""}${tod?`${tod} 筆今天要出`:""}`:"";}
+  if(!$("#alertOverlay").hidden)renderAlertBody(A);
+  return A;}
+function renderAlertBody(A){A=A||dueAlerts();const over=A.filter(a=>a.lvl==="over"),tod=A.filter(a=>a.lvl!=="over");
+  $("#alSub").textContent=A.length?`${over.length?over.length+" 筆過期還沒出貨":""}${over.length&&tod.length?"、":""}${tod.length?tod.length+" 筆今天要出":""}`:"都處理好了 ✓";
+  const row=a=>`<div class="al-row ${a.lvl}"><div class="al-main"><div class="al-name">${esc(a.name)}</div><div class="al-sub">${esc(a.sub)}</div></div><span class="al-tag">${a.tag}</span><button class="btn btn-ghost" style="padding:7px 12px;font-size:13px" ${a.wk?`data-alwk="${a.wk}"`:`data-alcust="${esc(a.key)}"`}>去處理</button></div>`;
+  $("#alBody").innerHTML=A.length?((over.length?`<div class="al-sec">🔴 過期還沒出</div>${over.map(row).join("")}`:"")+(tod.length?`<div class="al-sec">🟠 今天要出</div>${tod.map(row).join("")}`:"")):`<div class="empty" style="padding:30px 10px"><div class="big">✅</div><h2>都處理好了</h2><p>沒有過期或今天要出的貨。</p></div>`;}
+function openAlerts(){renderAlertBody();$("#alertOverlay").hidden=false;}
+function maybeAutoAlert(){if(alertAutoDone)return;alertAutoDone=true;const A=dueAlerts();if(!A.length)return;
+  let sn=null;try{sn=localStorage.getItem("mango_alert_snooze");}catch(e){}if(sn===today())return;
+  if([...document.querySelectorAll(".overlay")].some(o=>!o.hidden))return;openAlerts();}
+
 /* ===== 散客／預約訂單：單次出貨，用「預計出貨日」提醒 ===== */
 const WD=["日","一","二","三","四","五","六"];
 function wkP(o){return (o.periods||[])[0]||{n:1,ym:o.start_ym||nowYm,date:"",shipped:false};}
@@ -707,6 +755,7 @@ function wkRowHTML(o){const p=wkP(o),ds=wkDate(o),st=wkState(o);const [y,m,d]=ds
       <div class="meta">${DELIV[o.deliv]||""}${o.address?"："+esc(o.address):""}${o.price!=null?`<span class="dot">·</span>${nt(o.price)}`:""}</div></div>
     <div class="wk-side"><span class="wk-tag ${st.tcls}">${st.tag}</span><button type="button" class="toggle ${p.shipped?"on":""}" data-wkship="${o.id}">${p.shipped?"已出貨":"標記已出"}</button></div></div>`;}
 function renderWalkins(){
+  updateAlerts();
   const box=$("#walkinBox");if(!box)return;
   const match=o=>!query||((o.customer||"")+" "+(o.phone||"")+" "+(o.descr||"")).toLowerCase().includes(query);
   const L=walkins.filter(match);
@@ -827,7 +876,7 @@ function openShipList(){
 function shipMark(oid,n,track){
   const o=orders.find(x=>x.id===oid)||walkins.find(x=>x.id===oid);if(!o)return;const p=(o.periods||[]).find(x=>x.n===n);if(!p)return;
   p.shipped=true;p.shippedAt=today();if(track&&track.trim())p.tracking=track.trim();
-  persistPeriods(o);openShipList();renderSubs();
+  persistPeriods(o);openShipList();renderSubs();updateAlerts();
   if(!$("#detailOverlay").hidden&&openCust)openCustomer(openCust);
 }
 async function persistPeriods(o){try{await sb.from("mango_orders").update({periods:o.periods}).eq("id",o.id);}catch(e){console.warn(e);}}
@@ -1028,6 +1077,14 @@ $("#walkinBox").addEventListener("click",e=>{if(e.target.closest("[data-wkadd]")
   const r=e.target.closest("[data-wk]");if(r)openWalkin(r.dataset.wk);});
 $("#walkinBox").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.classList.contains("wk-row")){e.preventDefault();openWalkin(e.target.dataset.wk);}});
 $("#walkinForm").addEventListener("submit",submitWalkin);
+$("#alertBar").addEventListener("click",openAlerts);
+$("#alertBar").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openAlerts();}});
+$("#alSnooze").addEventListener("click",()=>{try{localStorage.setItem("mango_alert_snooze",today());}catch(e){}$("#alertOverlay").hidden=true;});
+$("#alShip").addEventListener("click",()=>{$("#alertOverlay").hidden=true;if(view!=="subs")setView("subs");openShipList();});
+$("#alBody").addEventListener("click",e=>{const c=e.target.closest("[data-alcust]");if(c){$("#alertOverlay").hidden=true;if(view!=="subs")setView("subs");openCustomer(c.dataset.alcust);return;}
+  const w=e.target.closest("[data-alwk]");if(w){$("#alertOverlay").hidden=true;if(view!=="subs")setView("subs");openWalkin(w.dataset.alwk);}});
+// 一直開著也會跟著日期更新（每 10 分鐘重抓一次）
+setInterval(()=>{if(!$("#app").hidden&&[...document.querySelectorAll(".overlay")].every(o=>o.hidden))loadAll();},600000);
 $("#k_shipToggle").addEventListener("click",()=>{if(!wkShip)return;wkShip.shipped=!wkShip.shipped;wkShip.shippedAt=wkShip.shipped?(wkShip.shippedAt||today()):null;wkShipUI();});
 $("#k_del").addEventListener("click",delWalkin);
 $("#sBody").addEventListener("click",e=>{const t=e.target.closest(".ship-toggle");if(!t)return;const row=t.closest(".ship-row");const trk=row?row.querySelector(".ship-track"):null;shipMark(t.dataset.soid,Number(t.dataset.sp),trk?trk.value:"");});
