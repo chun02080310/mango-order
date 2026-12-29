@@ -279,6 +279,16 @@
   .al-main{flex:1;min-width:0}.al-name{font-weight:800;font-size:14.5px}.al-sub{font-size:12.5px;color:var(--ink-soft);margin-top:2px;word-break:break-word}
   .al-tag{font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;color:#fff;background:var(--overdue);white-space:nowrap}.al-row.today .al-tag{background:var(--pending)}
   .al-sec{font-size:13px;font-weight:800;color:var(--ink-soft);margin:6px 2px 8px}
+  /* 手機通知設定 */
+  .push-card{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--surface)}
+  .push-card.on{border-color:var(--good);background:var(--good-bg)}
+  .push-card h3{font-size:15px;margin:0 0 6px;font-family:inherit}
+  .push-card p,.push-card li{font-size:13.5px;color:var(--ink-soft);line-height:1.6;margin:0}
+  .push-card ol{margin:6px 0 0;padding-left:20px}
+  .push-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .push-msg{font-size:13.5px;font-weight:700;padding:10px 12px;border-radius:10px;background:var(--surface-2);margin-top:4px}
+  .push-msg.err{background:var(--overdue-bg);color:var(--overdue)}
+  .al-push{display:block;width:100%;text-align:center;background:none;border:1px dashed var(--line);border-radius:10px;padding:10px;margin-top:6px;font-family:inherit;font-size:13px;font-weight:700;color:var(--accent-deep);cursor:pointer}
 </style>
 </head>
 <body>
@@ -343,6 +353,7 @@
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
     <button class="btn btn-ghost" id="resetReqBtn" title="密碼重設申請">🔔 密碼申請</button>
     <button class="btn btn-ghost" id="teamBtn" title="團隊">👥 團隊</button>
+    <button class="btn btn-ghost" id="pushBtn" title="手機通知">🔔 通知</button>
     <button class="logout" id="logoutBtn" title="登出">登出</button>
     </div>
   </header>
@@ -433,6 +444,13 @@
   <div class="modal-head"><div class="htxt"><h2 id="alTitle">🔔 有貨該出了</h2><div class="hsub" id="alSub"></div></div><button class="x" data-close aria-label="關閉">✕</button></div>
   <div class="modal-body" id="alBody"></div>
   <div class="modal-foot"><button class="btn btn-ghost" id="alSnooze">今天先不要跳</button><button class="btn btn-primary" id="alShip" style="margin-left:auto">📦 打開出貨清單</button></div>
+</div></div>
+
+<!-- 手機通知 -->
+<div class="overlay" id="pushOverlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="puTitle">
+  <div class="modal-head"><div class="htxt"><h2 id="puTitle">🔔 手機通知</h2><div class="hsub">後台沒打開也會提醒：每天早上 9 點，有過期或當天要出的貨就跳通知</div></div><button class="x" data-close aria-label="關閉">✕</button></div>
+  <div class="modal-body" id="pushBody"></div>
+  <div class="modal-foot"><button class="btn btn-ghost" data-close style="margin-left:auto">關閉</button></div>
 </div></div>
 
 <!-- 散客／預約訂單 -->
@@ -729,10 +747,71 @@ function renderAlertBody(A){A=A||dueAlerts();const over=A.filter(a=>a.lvl==="ove
   $("#alSub").textContent=A.length?`${over.length?over.length+" 筆過期還沒出貨":""}${over.length&&tod.length?"、":""}${tod.length?tod.length+" 筆今天要出":""}`:"都處理好了 ✓";
   const row=a=>`<div class="al-row ${a.lvl}"><div class="al-main"><div class="al-name">${esc(a.name)}</div><div class="al-sub">${esc(a.sub)}</div></div><span class="al-tag">${a.tag}</span><button class="btn btn-ghost" style="padding:7px 12px;font-size:13px" ${a.wk?`data-alwk="${a.wk}"`:`data-alcust="${esc(a.key)}"`}>去處理</button></div>`;
   $("#alBody").innerHTML=A.length?((over.length?`<div class="al-sec">🔴 過期還沒出</div>${over.map(row).join("")}`:"")+(tod.length?`<div class="al-sec">🟠 今天要出</div>${tod.map(row).join("")}`:"")):`<div class="empty" style="padding:30px 10px"><div class="big">✅</div><h2>都處理好了</h2><p>沒有過期或今天要出的貨。</p></div>`;}
-function openAlerts(){renderAlertBody();$("#alertOverlay").hidden=false;}
-function maybeAutoAlert(){if(alertAutoDone)return;alertAutoDone=true;const A=dueAlerts();if(!A.length)return;
+function openAlerts(){renderAlertBody();
+  if(!(pushSupported()&&Notification.permission==="granted"))$("#alBody").insertAdjacentHTML("beforeend",`<button class="al-push" data-alpush="1">📱 想要手機沒打開也收到提醒？開啟通知</button>`);
+  $("#alertOverlay").hidden=false;}
+function maybeAutoAlert(){if(alertAutoDone)return;alertAutoDone=true;
+  if(/[?&]alert=1/.test(location.search)){try{history.replaceState(null,"",location.pathname);}catch(e){}openAlerts();syncPush();return;}
+  syncPush();const A=dueAlerts();if(!A.length)return;
   let sn=null;try{sn=localStorage.getItem("mango_alert_snooze");}catch(e){}if(sn===today())return;
   if([...document.querySelectorAll(".overlay")].some(o=>!o.hidden))return;openAlerts();}
+
+/* ===== 手機通知（後台沒打開也會提醒）===== */
+const PUSH_FN=SB_URL+"/functions/v1/mango-due-push";
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const isStandalone=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+const pushSupported=()=>("serviceWorker" in navigator)&&("PushManager" in window)&&("Notification" in window);
+let swReg=null;
+async function getReg(){if(!("serviceWorker" in navigator))return null;if(swReg)return swReg;
+  try{await navigator.serviceWorker.register("sw.js");swReg=await navigator.serviceWorker.ready;}catch(e){console.warn(e);swReg=null;}return swReg;}
+async function curSub(){if(!pushSupported())return null;const r=await getReg();if(!r||!r.pushManager)return null;try{return await r.pushManager.getSubscription();}catch(e){return null;}}
+function b64u(x){const pad="=".repeat((4-x.length%4)%4);const b=atob((x+pad).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(b,c=>c.charCodeAt(0));}
+function devName(){const u=navigator.userAgent;return /iphone/i.test(u)?"iPhone":/ipad/i.test(u)?"iPad":/android/i.test(u)?"Android 手機":/macintosh|mac os/i.test(u)?(isIOS?"iPad":"Mac 電腦"):/windows/i.test(u)?"Windows 電腦":"其他裝置";}
+async function saveSub(sub){const j=sub.toJSON();const {error}=await sb.from("mango_push_subs").upsert({endpoint:j.endpoint,sub:j,email:(myEmail||"").toLowerCase(),device:devName()},{onConflict:"endpoint"});if(error)throw error;}
+async function renderPush(msg,isErr){
+  const box=$("#pushBody");let h="";
+  if(isIOS&&!isStandalone){
+    h=`<div class="push-card"><h3>📱 iPhone 要先把後台放到主畫面</h3><p>iPhone 只有從主畫面圖示打開的後台，才收得到通知：</p>
+      <ol><li>用 Safari 打開這個後台</li><li>按下方中間的「分享」⬆️</li><li>往下滑，選「加入主畫面」→「加入」</li><li>回主畫面，點「芒果後台」圖示打開、登入</li><li>再按一次右上的「🔔 通知」開啟</li></ol></div>`;
+  }else if(!pushSupported()){
+    h=`<div class="push-card"><h3>這個瀏覽器收不到通知</h3><p>請改用手機（iPhone 用 Safari、Android 用 Chrome）或電腦的 Chrome 打開後台再開啟。</p></div>`;
+  }else{
+    const perm=Notification.permission;const sub=await curSub();
+    if(perm==="denied"){
+      h=`<div class="push-card"><h3>通知被擋掉了</h3><p>之前選了「不允許」。請到手機的「設定 → 通知 → 芒果後台」（或瀏覽器的網站設定）把通知打開，再回來按「開啟這台的通知」。</p>
+        <div class="push-acts"><button class="btn btn-primary" data-pushon="1">開啟這台的通知</button></div></div>`;
+    }else if(sub&&perm==="granted"){
+      h=`<div class="push-card on"><h3>✓ 這台${devName()}已開啟通知</h3><p>每天早上 9 點，有「過期還沒出」或「今天要出」的貨，就會跳通知；點通知會直接打開要出的清單。沒有要出的那天不會吵你。</p>
+        <div class="push-acts"><button class="btn btn-primary" data-pushtest="1">傳一則測試通知</button><button class="btn btn-ghost" data-pushoff="1">關閉這台的通知</button></div></div>`;
+    }else{
+      h=`<div class="push-card"><h3>這台${devName()}還沒開通知</h3><p>按下面的按鈕，手機會問你「要不要允許通知」，請選<b>允許</b>。之後每天早上 9 點，有該出的貨就會提醒你。</p>
+        <div class="push-acts"><button class="btn btn-primary" data-pushon="1">開啟這台的通知</button></div></div>`;
+    }
+  }
+  if(msg)h+=`<div class="push-msg${isErr?" err":""}">${msg}</div>`;
+  box.innerHTML=h;}
+async function openPush(){$("#pushBody").innerHTML=`<div class="push-msg">檢查中…</div>`;$("#pushOverlay").hidden=false;await renderPush();}
+async function pushOn(btn){if(btn)btn.disabled=true;
+  try{const perm=await Notification.requestPermission();
+    if(perm!=="granted"){await renderPush("沒有允許通知，所以還沒開啟。想開的話再按一次，跳出詢問時選「允許」。",true);return;}
+    const r=await getReg();if(!r)throw new Error("no sw");
+    const k=await fetch(PUSH_FN,{headers:{apikey:SB_KEY}}).then(x=>x.json());if(!k.publicKey)throw new Error("no key");
+    let sub=await r.pushManager.getSubscription();if(sub)try{await sub.unsubscribe();}catch(_){}
+    sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(k.publicKey)});
+    await saveSub(sub);
+    await renderPush("✓ 開好了！按「傳一則測試通知」試試看，幾秒內就會跳出來。");
+  }catch(e){console.warn(e);await renderPush("開啟失敗，請稍後再試一次；一直不行就跟我說。",true);}}
+async function pushTest(btn){if(btn)btn.disabled=true;
+  try{const {data:{session}}=await sb.auth.getSession();
+    const r=await fetch(PUSH_FN,{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+(session&&session.access_token||"")},body:JSON.stringify({mode:"test"})}).then(x=>x.json());
+    if(r.ok>0)await renderPush("已送出 ✓ 幾秒內這台會跳出「測試通知」。沒看到的話，看一下手機是不是開了勿擾或專注模式。");
+    else if(r.devices===0)await renderPush("找不到這台的通知登記，請按「關閉這台的通知」再重新開啟一次。",true);
+    else await renderPush("送出失敗，請重新開啟一次通知；一直不行就跟我說。",true);
+  }catch(e){console.warn(e);await renderPush("送出失敗，請確認網路後再試一次。",true);}}
+async function pushOff(){try{const sub=await curSub();if(sub){await sb.from("mango_push_subs").delete().eq("endpoint",sub.endpoint);await sub.unsubscribe();}}catch(e){console.warn(e);}
+  await renderPush("已關閉這台的通知。");}
+/* 已開過通知的裝置，每次打開後台順便確認登記還在 */
+async function syncPush(){try{if(!pushSupported()||Notification.permission!=="granted")return;const sub=await curSub();if(sub)await saveSub(sub);}catch(e){console.warn(e);}}
 
 /* ===== 散客／預約訂單：單次出貨，用「預計出貨日」提醒 ===== */
 const WD=["日","一","二","三","四","五","六"];
@@ -1078,10 +1157,13 @@ $("#walkinBox").addEventListener("click",e=>{if(e.target.closest("[data-wkadd]")
 $("#walkinBox").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.classList.contains("wk-row")){e.preventDefault();openWalkin(e.target.dataset.wk);}});
 $("#walkinForm").addEventListener("submit",submitWalkin);
 $("#alertBar").addEventListener("click",openAlerts);
+$("#pushBtn").addEventListener("click",openPush);
+$("#pushBody").addEventListener("click",e=>{const on=e.target.closest("[data-pushon]");if(on){pushOn(on);return;}const t=e.target.closest("[data-pushtest]");if(t){pushTest(t);return;}if(e.target.closest("[data-pushoff]"))pushOff();});
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data==="openAlerts"&&!$("#app").hidden){if(view!=="subs")setView("subs");openAlerts();}});
 $("#alertBar").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openAlerts();}});
 $("#alSnooze").addEventListener("click",()=>{try{localStorage.setItem("mango_alert_snooze",today());}catch(e){}$("#alertOverlay").hidden=true;});
 $("#alShip").addEventListener("click",()=>{$("#alertOverlay").hidden=true;if(view!=="subs")setView("subs");openShipList();});
-$("#alBody").addEventListener("click",e=>{const c=e.target.closest("[data-alcust]");if(c){$("#alertOverlay").hidden=true;if(view!=="subs")setView("subs");openCustomer(c.dataset.alcust);return;}
+$("#alBody").addEventListener("click",e=>{if(e.target.closest("[data-alpush]")){$("#alertOverlay").hidden=true;openPush();return;}const c=e.target.closest("[data-alcust]");if(c){$("#alertOverlay").hidden=true;if(view!=="subs")setView("subs");openCustomer(c.dataset.alcust);return;}
   const w=e.target.closest("[data-alwk]");if(w){$("#alertOverlay").hidden=true;if(view!=="subs")setView("subs");openWalkin(w.dataset.alwk);}});
 // 一直開著也會跟著日期更新（每 10 分鐘重抓一次）
 setInterval(()=>{if(!$("#app").hidden&&[...document.querySelectorAll(".overlay")].every(o=>o.hidden))loadAll();},600000);
